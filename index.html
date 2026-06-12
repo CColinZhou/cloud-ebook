@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>云上的一天 · 电子书</title>
+<style>
+  :root{
+    --ink:#2b2b2b;
+    --ink-soft:#6b6b6b;
+    --paper:#f6f1e7;
+    --paper-2:#efe7d6;
+    --accent:#c2683f;
+    --gold:#b08d57;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:#1a1714;}
+  body{
+    font-family:"Songti SC","STSong",Georgia,"Noto Serif SC",serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    touch-action:pan-y;
+  }
+
+  /* 阅读器外框 */
+  #book{
+    position:fixed;inset:0;
+    overflow:hidden;
+  }
+
+  /* 横向滑动轨道 */
+  #track{
+    display:flex;
+    height:100%;
+    transition:transform .42s cubic-bezier(.22,.61,.36,1);
+    will-change:transform;
+  }
+  .page{
+    flex:0 0 100%;
+    height:100%;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    background:
+      radial-gradient(120% 80% at 50% 0%, var(--paper) 0%, var(--paper-2) 100%);
+    padding:calc(var(--safe-top) + 56px) 30px calc(var(--safe-bottom) + 64px);
+    overflow:hidden;
+  }
+  /* 纸张纹理 */
+  .page::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.012) 0 1px, transparent 1px 3px);
+    opacity:.6;
+  }
+
+  /* ---------- 封面 ---------- */
+  .cover{
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    background:
+      radial-gradient(130% 90% at 50% 10%, #2c3a4a 0%, #18222e 60%, #0f161f 100%);
+    color:#f3ead7;
+  }
+  .cover::before{opacity:.25;}
+  .cover .emblem{
+    font-size:64px;line-height:1;margin-bottom:26px;
+    filter:drop-shadow(0 6px 18px rgba(0,0,0,.4));
+  }
+  .cover h1{
+    font-size:38px;letter-spacing:.16em;font-weight:600;
+    margin-bottom:18px;
+  }
+  .cover .sub{
+    font-size:15px;letter-spacing:.34em;color:#b9c4d2;
+    padding-left:.34em;margin-bottom:48px;
+  }
+  .cover .rule{
+    width:54px;height:2px;background:var(--gold);margin:0 auto 40px;
+    box-shadow:0 0 18px rgba(176,141,87,.6);
+  }
+  .cover .author{font-size:14px;letter-spacing:.2em;color:#8d9aa9;}
+
+  /* ---------- 正文 ---------- */
+  .chap-no{
+    font-size:13px;letter-spacing:.3em;color:var(--accent);
+    margin-bottom:14px;text-transform:uppercase;
+  }
+  .page h2{
+    font-size:26px;font-weight:600;letter-spacing:.04em;
+    line-height:1.4;margin-bottom:22px;color:#1f1c18;
+  }
+  .figure{
+    width:100%;height:170px;border-radius:14px;margin-bottom:24px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:60px;
+    box-shadow:0 10px 26px rgba(60,40,20,.18);
+    position:relative;overflow:hidden;
+  }
+  .figure span{position:relative;z-index:1;filter:drop-shadow(0 3px 8px rgba(0,0,0,.25));}
+  .f1{background:linear-gradient(135deg,#a8c6e0,#dfe9f1);}
+  .f2{background:linear-gradient(135deg,#f0c9a3,#f7e6cf);}
+  .f3{background:linear-gradient(135deg,#bcd9b6,#e6f0df);}
+  .f4{background:linear-gradient(135deg,#d8b8d8,#efe1ef);}
+  .page p{
+    font-size:17px;line-height:2;color:#33302b;
+    text-align:justify;margin-bottom:16px;text-indent:2em;
+  }
+  .page .drop{margin-top:auto;}
+
+  /* ---------- 封底 ---------- */
+  .back{
+    justify-content:center;align-items:center;text-align:center;
+    background:radial-gradient(120% 90% at 50% 40%, #f6f1e7, #e7dcc6);
+  }
+  .back .end{font-size:30px;letter-spacing:.3em;color:var(--accent);margin-bottom:18px;}
+  .back .thanks{font-size:15px;letter-spacing:.2em;color:var(--ink-soft);}
+  .back .restart{
+    margin-top:40px;font-size:14px;letter-spacing:.12em;
+    color:#fff;background:var(--accent);
+    padding:12px 26px;border-radius:999px;border:none;
+    font-family:inherit;box-shadow:0 8px 20px rgba(194,104,63,.35);
+  }
+  .back .restart:active{transform:scale(.96);}
+
+  /* ---------- 箭头 ---------- */
+  .nav-arrow{
+    position:fixed;top:50%;transform:translateY(-50%);
+    width:44px;height:44px;border-radius:50%;
+    background:rgba(0,0,0,.16);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;z-index:20;border:none;
+    backdrop-filter:blur(4px);
+    transition:opacity .3s;
+  }
+  .nav-arrow:active{background:rgba(0,0,0,.32);}
+  #prev{left:12px;}
+  #next{right:12px;}
+  .nav-arrow.hide{opacity:0;pointer-events:none;}
+
+  /* ---------- 圆点 ---------- */
+  #dots{
+    position:fixed;left:0;right:0;
+    bottom:calc(var(--safe-bottom) + 18px);
+    display:flex;justify-content:center;gap:8px;z-index:20;
+  }
+  #dots i{
+    width:7px;height:7px;border-radius:50%;
+    background:rgba(120,110,90,.4);
+    transition:all .3s;display:block;
+  }
+  #dots i.on{background:var(--accent);width:20px;border-radius:4px;}
+
+  /* ---------- 顶部进度 ---------- */
+  #topbar{
+    position:fixed;top:calc(var(--safe-top) + 14px);left:0;right:0;
+    text-align:center;font-size:12px;letter-spacing:.24em;
+    color:var(--ink-soft);z-index:20;pointer-events:none;
+    transition:color .4s;
+  }
+  #topbar.on-dark{color:#9aa7b6;}
+
+  /* 滑动提示 */
+  #hint{
+    position:fixed;bottom:calc(var(--safe-bottom) + 48px);left:0;right:0;
+    text-align:center;font-size:13px;letter-spacing:.2em;color:#b9c4d2;
+    z-index:20;animation:breathe 2.4s ease-in-out infinite;pointer-events:none;
+  }
+  @keyframes breathe{0%,100%{opacity:.35;}50%{opacity:.9;}}
+  #hint.gone{display:none;}
+</style>
+</head>
+<body>
+
+<div id="book">
+  <div id="track">
+
+    <!-- 封面 -->
+    <section class="page cover">
+      <div class="emblem">☁️</div>
+      <h1>云上的一天</h1>
+      <div class="sub">一本随手翻的小书</div>
+      <div class="rule"></div>
+      <div class="author">示例样张 · 翻页效果预览</div>
+    </section>
+
+    <!-- 第一章 -->
+    <section class="page">
+      <div class="chap-no">第一章</div>
+      <h2>清晨，从一杯光开始</h2>
+      <div class="figure f1"><span>🌅</span></div>
+      <p>天还没完全亮的时候，云是灰蓝色的。它们一层叠着一层，像是谁把昨夜的梦摊开晾在了窗外。</p>
+      <p>风轻轻一推，云就让出一道缝，第一束光顺着缝挤进来，落在桌角那杯凉透的茶上。</p>
+    </section>
+
+    <!-- 第二章 -->
+    <section class="page">
+      <div class="chap-no">第二章</div>
+      <h2>正午，云也会偷懒</h2>
+      <div class="figure f2"><span>🏖️</span></div>
+      <p>到了中午，云就懒了。它们摊成一大片，谁也不动，像一群晒着太阳打盹的猫。</p>
+      <p>偶尔有一朵被风叫醒，慢吞吞地挪两步，又靠在另一朵身上接着睡。时间在这里好像被泡软了。</p>
+    </section>
+
+    <!-- 第三章 -->
+    <section class="page">
+      <div class="chap-no">第三章</div>
+      <h2>黄昏，最会讲故事的时刻</h2>
+      <div class="figure f3"><span>🌇</span></div>
+      <p>黄昏的云最爱出风头。橙的、粉的、紫的，一层层抹上去，像打翻了整盒水彩。</p>
+      <p>它们知道这是一天里最被人注视的时刻，于是格外卖力地，把光揉成最温柔的样子。</p>
+    </section>
+
+    <!-- 第四章 -->
+    <section class="page">
+      <div class="chap-no">第四章</div>
+      <h2>夜里，云把星星藏起来</h2>
+      <div class="figure f4"><span>🌙</span></div>
+      <p>入夜后云变得安静而神秘。它们悄悄合拢，把星星一颗颗收进口袋，只在边缘漏出一点月光。</p>
+      <p>城市的灯火映上来，给云镶了一道暖橘色的边。这一天，就这样被云稳稳地接住了。</p>
+    </section>
+
+    <!-- 封底 -->
+    <section class="page back">
+      <div class="end">完</div>
+      <div class="thanks">谢谢你读到这里 · 云上的一天</div>
+      <button class="restart" onclick="goTo(0)">再翻一遍</button>
+    </section>
+
+  </div>
+</div>
+
+<div id="topbar">云上的一天</div>
+<button id="prev" class="nav-arrow">‹</button>
+<button id="next" class="nav-arrow">›</button>
+<div id="dots"></div>
+<div id="hint">← 滑动翻页 →</div>
+
+<script>
+(function(){
+  var track  = document.getElementById('track');
+  var pages  = track.querySelectorAll('.page');
+  var dotsBox= document.getElementById('dots');
+  var prev   = document.getElementById('prev');
+  var next   = document.getElementById('next');
+  var hint   = document.getElementById('hint');
+  var topbar = document.getElementById('topbar');
+  var total  = pages.length;
+  var idx    = 0;
+
+  // 生成圆点
+  for(var i=0;i<total;i++){ dotsBox.appendChild(document.createElement('i')); }
+  var dots = dotsBox.querySelectorAll('i');
+
+  function render(){
+    track.style.transform = 'translateX(' + (-idx*100) + '%)';
+    for(var i=0;i<total;i++){ dots[i].className = (i===idx)?'on':''; }
+    prev.classList.toggle('hide', idx===0);
+    next.classList.toggle('hide', idx===total-1);
+    // 顶部标题：封面/封底用深色背景文字
+    var dark = pages[idx].classList.contains('cover');
+    topbar.classList.toggle('on-dark', dark);
+    topbar.textContent = (idx===0) ? '云上的一天'
+                       : (idx===total-1) ? '· 完 ·'
+                       : (idx + ' / ' + (total-2));
+    if(idx>0) hint.classList.add('gone');
+  }
+
+  window.goTo = function(n){
+    idx = Math.max(0, Math.min(total-1, n));
+    render();
+  };
+
+  prev.addEventListener('click', function(){ goTo(idx-1); });
+  next.addEventListener('click', function(){ goTo(idx+1); });
+
+  // ---- 触摸滑动 ----
+  var startX=0, startY=0, dragging=false, locked=null;
+  var W = function(){ return window.innerWidth; };
+
+  function onStart(e){
+    var t = e.touches ? e.touches[0] : e;
+    startX = t.clientX; startY = t.clientY;
+    dragging = true; locked = null;
+    track.style.transition='none';
+  }
+  function onMove(e){
+    if(!dragging) return;
+    var t = e.touches ? e.touches[0] : e;
+    var dx = t.clientX - startX;
+    var dy = t.clientY - startY;
+    if(locked===null){
+      locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if(locked==='y') return;           // 纵向意图，放行（本页无纵向滚动则无影响）
+    e.preventDefault();
+    // 边界阻尼
+    var base = -idx*W();
+    if((idx===0 && dx>0) || (idx===total-1 && dx<0)) dx *= 0.32;
+    track.style.transform='translateX('+(base+dx)+'px)';
+  }
+  function onEnd(e){
+    if(!dragging) return;
+    dragging=false;
+    track.style.transition='';
+    if(locked!=='x'){ render(); return; }
+    var t = e.changedTouches ? e.changedTouches[0] : e;
+    var dx = t.clientX - startX;
+    var threshold = Math.min(80, W()*0.18);
+    if(dx <= -threshold) idx = Math.min(total-1, idx+1);
+    else if(dx >= threshold) idx = Math.max(0, idx-1);
+    render();
+  }
+
+  var book = document.getElementById('book');
+  book.addEventListener('touchstart', onStart, {passive:true});
+  book.addEventListener('touchmove',  onMove,  {passive:false});
+  book.addEventListener('touchend',   onEnd);
+  // 桌面端鼠标拖拽，方便电脑预览
+  book.addEventListener('mousedown', function(e){ onStart(e); });
+  window.addEventListener('mousemove', function(e){ if(dragging) onMove(e); });
+  window.addEventListener('mouseup',   function(e){ onEnd(e); });
+
+  // 键盘左右键（电脑预览用）
+  window.addEventListener('keydown', function(e){
+    if(e.key==='ArrowLeft') goTo(idx-1);
+    if(e.key==='ArrowRight') goTo(idx+1);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
